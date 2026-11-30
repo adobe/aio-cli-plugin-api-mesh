@@ -32,6 +32,7 @@ const {
 	getMeshId,
 	getPublicEncryptionKey,
 } = require('../../../../lib/smsClient');
+const { isIP } = require('net');
 
 const OTEL_PROTOCOL = 'http/protobuf';
 const ENTRA_SCOPE = 'https://monitor.azure.com/.default';
@@ -49,12 +50,28 @@ const RESERVED_HEADERS = new Set([
 ]);
 const ENTRA_TENANT_PATTERN = /^(?:[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}|(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)$/;
 const ENTRA_CLIENT_ID_PATTERN = /^[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$/;
-const OTEL_ENDPOINT_PATTERN = /^https:\/\/(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:\/[^\s#]*)?$/;
 const hasControlCharacters = value =>
 	[...value].some(character => {
 		const codePoint = character.codePointAt(0);
 		return codePoint <= 31 || codePoint === 127;
 	});
+const isValidHostname = hostname => {
+	const normalizedHostname =
+		hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+	if (isIP(normalizedHostname)) {
+		return true;
+	}
+
+	const dnsHostname = normalizedHostname.endsWith('.')
+		? normalizedHostname.slice(0, -1)
+		: normalizedHostname;
+	return (
+		dnsHostname.length <= 253 &&
+		dnsHostname
+			.split('.')
+			.every(label => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label))
+	);
+};
 
 class SetLogForwardingCommand extends Command {
 	static flags = {
@@ -271,9 +288,25 @@ class SetLogForwardingCommand extends Command {
 	validateOtelEndpoint(endpoint) {
 		if (
 			typeof endpoint !== 'string' ||
-			hasControlCharacters(endpoint) ||
-			!OTEL_ENDPOINT_PATTERN.test(endpoint)
+			endpoint !== endpoint.trim() ||
+			hasControlCharacters(endpoint)
 		) {
+			throw new Error('OTLP endpoint must be a valid HTTPS URL');
+		}
+
+		try {
+			const parsedEndpoint = new URL(endpoint);
+			if (
+				parsedEndpoint.protocol !== 'https:' ||
+				!parsedEndpoint.hostname ||
+				!isValidHostname(parsedEndpoint.hostname) ||
+				parsedEndpoint.username ||
+				parsedEndpoint.password ||
+				parsedEndpoint.hash
+			) {
+				throw new Error();
+			}
+		} catch {
 			throw new Error('OTLP endpoint must be a valid HTTPS URL');
 		}
 	}

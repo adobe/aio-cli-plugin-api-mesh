@@ -391,9 +391,36 @@ describe('SetLogForwardingCommand', () => {
 			expect(JSON.stringify(payload)).not.toContain('entra-client-secret');
 		});
 
-		test('rejects a non-HTTPS OTLP endpoint before loading mesh context', async () => {
+		test.each([
+			'https://collector.example.com?tenant=example',
+			'https://collector.example.com:8443/v1/logs?tenant=example',
+			'https://[2001:db8::1]/v1/logs',
+		])('accepts valid OTLP endpoint %s', async endpoint => {
+			promptSelect
+				.mockResolvedValueOnce('OpenTelemetry (OTLP)')
+				.mockResolvedValueOnce('Static headers');
+			promptInput.mockResolvedValueOnce(endpoint).mockResolvedValueOnce('Authorization');
+			promptInputSecret.mockResolvedValueOnce('Bearer static-secret');
+			promptConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+			configureEncryption();
+
+			const command = new SetLogForwardingCommand([], {});
+			await command.run();
+
+			expect(setLogForwarding.mock.calls[0][4].config.endpoint).toBe(endpoint);
+		});
+
+		test.each([
+			'http://collector.example.com/v1/logs',
+			'https://999.999.999.999/v1/logs',
+			'https://collector..example.com/v1/logs',
+			'https://collector.example.com:99999/v1/logs',
+			'https://user:password@collector.example.com/v1/logs',
+			'https://collector.example.com/v1/logs#fragment',
+			' https://collector.example.com/v1/logs',
+		])('rejects invalid OTLP endpoint %s before loading mesh context', async endpoint => {
 			promptSelect.mockResolvedValueOnce('OpenTelemetry (OTLP)');
-			promptInput.mockResolvedValueOnce('http://collector.example.com/v1/logs');
+			promptInput.mockResolvedValueOnce(endpoint);
 
 			const command = new SetLogForwardingCommand([], {});
 			await expect(command.run()).rejects.toThrow('OTLP endpoint must be a valid HTTPS URL');
