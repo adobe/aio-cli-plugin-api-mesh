@@ -86,25 +86,53 @@ const hasControlCharacters = value =>
 		const codePoint = character.codePointAt(0);
 		return codePoint <= 31 || codePoint === 127;
 	});
+const getRawAuthorityParts = endpoint => {
+	const authorityMatch = /^https:\/\/([^/?#]*)/i.exec(endpoint);
+	const authority = authorityMatch?.[1];
+	if (!authority || authority.startsWith('/') || authority.includes('@')) {
+		return null;
+	}
+
+	const authorityParts = authority.startsWith('[')
+		? /^(\[[^\]]+\])(?::(.*))?$/.exec(authority)
+		: /^([^:]+)(?::(.*))?$/.exec(authority);
+	if (!authorityParts) {
+		return null;
+	}
+
+	const hostname = authorityParts[1];
+	const port = authorityParts[2];
+	if (port !== undefined && (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)) {
+		return null;
+	}
+
+	return { hostname, port };
+};
+const isCanonicalIpv4 = hostname =>
+	isIP(hostname) === 4 &&
+	hostname.split('.').length === 4 &&
+	hostname.split('.').every(octet => String(Number(octet)) === octet && Number(octet) <= 255);
+const isLegacyIpv4Like = hostname =>
+	/^(?:(?:0[xX][0-9A-Fa-f]+)|(?:\d+))(?:\.(?:(?:0[xX][0-9A-Fa-f]+)|(?:\d+)))*$/.test(hostname);
 const isValidHostname = hostname => {
 	const normalizedHostname =
 		hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
 	const ipVersion = isIP(normalizedHostname);
 	if (ipVersion) {
 		return ipVersion === 4
-			? !NON_PUBLIC_IPV4.check(normalizedHostname, 'ipv4')
+			? isCanonicalIpv4(normalizedHostname) && !NON_PUBLIC_IPV4.check(normalizedHostname, 'ipv4')
 			: !NON_PUBLIC_IPV6.check(normalizedHostname, 'ipv6');
 	}
 
 	const dnsHostname = normalizedHostname.endsWith('.')
 		? normalizedHostname.slice(0, -1)
 		: normalizedHostname;
+	const labels = dnsHostname.split('.');
 	return (
 		dnsHostname.toLowerCase() !== 'localhost' &&
 		dnsHostname.length <= 253 &&
-		dnsHostname
-			.split('.')
-			.every(label => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label))
+		labels.length >= 2 &&
+		labels.every(label => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label))
 	);
 };
 
@@ -323,17 +351,36 @@ class SetLogForwardingCommand extends Command {
 	validateOtelEndpoint(endpoint) {
 		if (
 			typeof endpoint !== 'string' ||
-			endpoint !== endpoint.trim() ||
-			hasControlCharacters(endpoint)
+			hasControlCharacters(endpoint) ||
+			/\s/.test(endpoint) ||
+			endpoint.includes('\\') ||
+			endpoint.includes('#') ||
+			endpoint.indexOf('?') === endpoint.length - 1
 		) {
+			throw new Error('OTLP endpoint must be a valid HTTPS URL');
+		}
+
+		const rawAuthority = getRawAuthorityParts(endpoint);
+		if (!rawAuthority || rawAuthority.hostname.includes('%')) {
+			throw new Error('OTLP endpoint must be a valid HTTPS URL');
+		}
+
+		const rawHostname = rawAuthority.hostname.startsWith('[')
+			? rawAuthority.hostname.slice(1, -1)
+			: rawAuthority.hostname;
+		if (isLegacyIpv4Like(rawHostname) && !isCanonicalIpv4(rawHostname)) {
 			throw new Error('OTLP endpoint must be a valid HTTPS URL');
 		}
 
 		try {
 			const parsedEndpoint = new URL(endpoint);
+			const parsedHostname = parsedEndpoint.hostname.startsWith('[')
+				? parsedEndpoint.hostname.slice(1, -1)
+				: parsedEndpoint.hostname;
 			if (
 				parsedEndpoint.protocol !== 'https:' ||
 				!parsedEndpoint.hostname ||
+				(isIP(parsedHostname) === 4 && rawHostname !== parsedHostname) ||
 				!isValidHostname(parsedEndpoint.hostname) ||
 				parsedEndpoint.username ||
 				parsedEndpoint.password ||
@@ -345,7 +392,6 @@ class SetLogForwardingCommand extends Command {
 			throw new Error('OTLP endpoint must be a valid HTTPS URL');
 		}
 	}
-
 	validateStaticHeaderName(name, headerNames) {
 		const normalizedName = typeof name === 'string' ? name.toLowerCase() : '';
 		if (

@@ -428,6 +428,21 @@ describe('SetLogForwardingCommand', () => {
 			'https://[::ffff:127.0.0.1]/v1/logs',
 			'https://[fc00::1]/v1/logs',
 			'https://[fe80::1]/v1/logs',
+			'https://collector.example.com:0/v1/logs',
+			'https://collector.example.com:/v1/logs',
+			'https://collector.example.com:0443/v1/logs',
+			'https://collector.example.com:@/v1/logs',
+			'https://@collector.example.com/v1/logs',
+			'https://collector.example.com/v1/logs#',
+			'https://collector.example.com?',
+			'https://collector.example.com/v1/ logs',
+			String.raw`https:\collector.example.com\v1\logs`,
+			'https:////collector.example.com/v1/logs',
+			'https://2130706433/v1/logs',
+			'https://0x7f000001/v1/logs',
+			'https://127.1/v1/logs',
+			'https://%31%32%37.0.0.1/v1/logs',
+			'https://collector/v1/logs',
 		])('rejects invalid OTLP endpoint %s before loading mesh context', async endpoint => {
 			promptSelect.mockResolvedValueOnce('OpenTelemetry (OTLP)');
 			promptInput.mockResolvedValueOnce(endpoint);
