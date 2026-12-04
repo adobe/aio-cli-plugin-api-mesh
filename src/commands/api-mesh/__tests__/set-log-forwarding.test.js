@@ -394,7 +394,8 @@ describe('SetLogForwardingCommand', () => {
 		test.each([
 			'https://collector.example.com?tenant=example',
 			'https://collector.example.com:8443/v1/logs?tenant=example',
-			'https://[2001:db8::1]/v1/logs',
+			'https://1.1.1.1/v1/logs',
+			'https://[2606:4700:4700::1111]/v1/logs',
 		])('accepts valid OTLP endpoint %s', async endpoint => {
 			promptSelect
 				.mockResolvedValueOnce('OpenTelemetry (OTLP)')
@@ -418,6 +419,15 @@ describe('SetLogForwardingCommand', () => {
 			'https://user:password@collector.example.com/v1/logs',
 			'https://collector.example.com/v1/logs#fragment',
 			' https://collector.example.com/v1/logs',
+			'https://localhost/v1/logs',
+			'https://127.0.0.1/v1/logs',
+			'https://10.0.0.1/v1/logs',
+			'https://169.254.169.254/latest/meta-data',
+			'https://192.168.1.1/v1/logs',
+			'https://[::1]/v1/logs',
+			'https://[::ffff:127.0.0.1]/v1/logs',
+			'https://[fc00::1]/v1/logs',
+			'https://[fe80::1]/v1/logs',
 		])('rejects invalid OTLP endpoint %s before loading mesh context', async endpoint => {
 			promptSelect.mockResolvedValueOnce('OpenTelemetry (OTLP)');
 			promptInput.mockResolvedValueOnce(endpoint);
@@ -468,6 +478,24 @@ describe('SetLogForwardingCommand', () => {
 			const command = new SetLogForwardingCommand([], {});
 			await expect(command.run()).rejects.toThrow('Static header name is invalid or duplicated');
 
+			expect(setLogForwarding).not.toHaveBeenCalled();
+		});
+
+		test('rejects a static header value containing control characters', async () => {
+			promptSelect
+				.mockResolvedValueOnce('OpenTelemetry (OTLP)')
+				.mockResolvedValueOnce('Static headers');
+			promptInput
+				.mockResolvedValueOnce('https://collector.example.com/v1/logs')
+				.mockResolvedValueOnce('Authorization');
+			promptInputSecret.mockResolvedValueOnce('Bearer secret\nInjected: value');
+
+			const command = new SetLogForwardingCommand([], {});
+			await expect(command.run()).rejects.toThrow(
+				'Static header value is required and must not contain control characters',
+			);
+
+			expect(getPublicEncryptionKey).not.toHaveBeenCalled();
 			expect(setLogForwarding).not.toHaveBeenCalled();
 		});
 

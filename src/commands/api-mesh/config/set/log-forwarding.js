@@ -32,7 +32,7 @@ const {
 	getMeshId,
 	getPublicEncryptionKey,
 } = require('../../../../lib/smsClient');
-const { isIP } = require('net');
+const { BlockList, isIP } = require('net');
 
 const OTEL_PROTOCOL = 'http/protobuf';
 const ENTRA_SCOPE = 'https://monitor.azure.com/.default';
@@ -50,6 +50,37 @@ const RESERVED_HEADERS = new Set([
 ]);
 const ENTRA_TENANT_PATTERN = /^(?:[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}|(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)$/;
 const ENTRA_CLIENT_ID_PATTERN = /^[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$/;
+const NON_PUBLIC_IPV4 = new BlockList();
+const NON_PUBLIC_IPV6 = new BlockList();
+const NON_PUBLIC_IPV4_RANGES = [
+	['0.0.0.0', 8],
+	['10.0.0.0', 8],
+	['100.64.0.0', 10],
+	['127.0.0.0', 8],
+	['169.254.0.0', 16],
+	['172.16.0.0', 12],
+	['192.0.0.0', 24],
+	['192.0.2.0', 24],
+	['192.168.0.0', 16],
+	['198.18.0.0', 15],
+	['198.51.100.0', 24],
+	['203.0.113.0', 24],
+	['224.0.0.0', 4],
+	['240.0.0.0', 4],
+];
+NON_PUBLIC_IPV4_RANGES.forEach(([address, prefix]) => {
+	NON_PUBLIC_IPV4.addSubnet(address, prefix, 'ipv4');
+	NON_PUBLIC_IPV6.addSubnet(`::ffff:${address}`, 96 + prefix, 'ipv6');
+});
+[
+	['::', 128],
+	['::1', 128],
+	['100::', 64],
+	['2001:db8::', 32],
+	['fc00::', 7],
+	['fe80::', 10],
+	['ff00::', 8],
+].forEach(([address, prefix]) => NON_PUBLIC_IPV6.addSubnet(address, prefix, 'ipv6'));
 const hasControlCharacters = value =>
 	[...value].some(character => {
 		const codePoint = character.codePointAt(0);
@@ -58,14 +89,18 @@ const hasControlCharacters = value =>
 const isValidHostname = hostname => {
 	const normalizedHostname =
 		hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
-	if (isIP(normalizedHostname)) {
-		return true;
+	const ipVersion = isIP(normalizedHostname);
+	if (ipVersion) {
+		return ipVersion === 4
+			? !NON_PUBLIC_IPV4.check(normalizedHostname, 'ipv4')
+			: !NON_PUBLIC_IPV6.check(normalizedHostname, 'ipv6');
 	}
 
 	const dnsHostname = normalizedHostname.endsWith('.')
 		? normalizedHostname.slice(0, -1)
 		: normalizedHostname;
 	return (
+		dnsHostname.toLowerCase() !== 'localhost' &&
 		dnsHostname.length <= 253 &&
 		dnsHostname
 			.split('.')
@@ -360,16 +395,19 @@ class SetLogForwardingCommand extends Command {
 					},
 				};
 			}
-			return {
-				...destinationConfig,
-				config: {
-					...destinationConfig.config,
-					auth: {
-						...auth,
-						clientSecret: await encryptSecrets(publicKey, auth.clientSecret),
+			if (auth.type === 'entra') {
+				return {
+					...destinationConfig,
+					config: {
+						...destinationConfig.config,
+						auth: {
+							...auth,
+							clientSecret: await encryptSecrets(publicKey, auth.clientSecret),
+						},
 					},
-				},
-			};
+				};
+			}
+			throw new Error(`Unsupported OTLP auth type: ${auth.type}`);
 		}
 
 		throw new Error('No valid key to encrypt found in the configuration');
