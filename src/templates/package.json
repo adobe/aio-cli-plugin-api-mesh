@@ -25,7 +25,7 @@
 		"@graphql-mesh/types": "0.91.12",
 		"@graphql-mesh/soap": "0.14.25",
 		"graphql": "^16.6.0",
-		"@adobe/plugin-hooks": "0.4.0",
+		"@adobe/plugin-hooks": "0.4.2",
 		"@adobe/plugin-on-fetch": "0.1.1",
 		"eslint-plugin-no-loops": "^0.3.0",
 		"eslint-plugin-node": "^11.1.0",
