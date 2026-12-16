@@ -7,10 +7,10 @@
   resolved "https://registry.yarnpkg.com/@aashutoshrathi/word-wrap/-/word-wrap-1.2.6.tgz#bd9154aec9983f77b3a034ecaa015c2e4201f6cf"
   integrity sha512-1Yjs2SvM8TflER/OD3cOjhWWOZb58A2t7wpE2S9XfBYTiIl+XFhQG2bjy4Pu1I+EAlCNUzRDYDdFwFYUKvXcIA==
 
-"@adobe-apimesh/mesh-builder@2.6.0":
-  version "2.6.0"
-  resolved "https://registry.npmjs.org/@adobe-apimesh/mesh-builder/-/mesh-builder-2.6.0.tgz#3fc3dc146b6308e84582ff1906e01d10615c2d64"
-  integrity sha512-Kh+GjSd2/QiEv6G4ledVLsfdScGu3TENJnWCUYD6fdUwjGg4o3CodfiGv23FeTwIkOtn7GRj3wKSP/vbdVc30g==
+"@adobe-apimesh/mesh-builder@2.6.2":
+  version "2.6.2"
+  resolved "https://registry.yarnpkg.com/@adobe-apimesh/mesh-builder/-/mesh-builder-2.6.2.tgz#7fc8bdcfcda815a41515a851a0d5ad2aabc22334"
+  integrity sha512-VLAJJj3EI9AFKaZeAqDOcioL29k7OqVMZjjpDnqQIV+Wyo5faePxBfsWi7jLmkckJaOVqRwSA+vkZf6THfy6Cw==
   dependencies:
     "@fastify/request-context" "^4.1.0"
     eslint "^8.39.0"
@@ -170,10 +170,10 @@
     joi "^17.4.2"
     lodash.clonedeep "^4.5.0"
 
-"@adobe/plugin-hooks@0.4.0":
-  version "0.4.0"
-  resolved "https://registry.yarnpkg.com/@adobe/plugin-hooks/-/plugin-hooks-0.4.0.tgz#2bdac7cea274d96f22a67f4acdadbf071a2afb98"
-  integrity sha512-iYZCc9kFflkkpz1EnKugIcANjjD1pn3j01gaFWvUxvbJYARUpn3uP0MA0kJCpkkVo5TbJHlxWu/CbX+lfDLAKQ==
+"@adobe/plugin-hooks@0.4.2":
+  version "0.4.2"
+  resolved "https://registry.yarnpkg.com/@adobe/plugin-hooks/-/plugin-hooks-0.4.2.tgz#b071bf935554a71c966f022794cbb432af310287"
+  integrity sha512-VvDEVBEh5alNg9JyC89b2GYflknU535K2OBkxjcr3YcVZ7OXqohavh3ZtSpeyOlju31EneWNcaUQcV8CyahkoQ==
   dependencies:
     "@graphql-mesh/cross-helpers" "^0.4.10"
     "@graphql-mesh/utils" "0.43.20"
