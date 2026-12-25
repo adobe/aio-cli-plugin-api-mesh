@@ -7,10 +7,10 @@
   resolved "https://registry.yarnpkg.com/@aashutoshrathi/word-wrap/-/word-wrap-1.2.6.tgz#bd9154aec9983f77b3a034ecaa015c2e4201f6cf"
   integrity sha512-1Yjs2SvM8TflER/OD3cOjhWWOZb58A2t7wpE2S9XfBYTiIl+XFhQG2bjy4Pu1I+EAlCNUzRDYDdFwFYUKvXcIA==
 
-"@adobe-apimesh/mesh-builder@2.6.2":
-  version "2.6.2"
-  resolved "https://registry.yarnpkg.com/@adobe-apimesh/mesh-builder/-/mesh-builder-2.6.2.tgz#7fc8bdcfcda815a41515a851a0d5ad2aabc22334"
-  integrity sha512-VLAJJj3EI9AFKaZeAqDOcioL29k7OqVMZjjpDnqQIV+Wyo5faePxBfsWi7jLmkckJaOVqRwSA+vkZf6THfy6Cw==
+"@adobe-apimesh/mesh-builder@2.6.3":
+  version "2.6.3"
+  resolved "https://registry.yarnpkg.com/@adobe-apimesh/mesh-builder/-/mesh-builder-2.6.3.tgz#82c18a1d8d37dc7d2947b4a505c3dd268017db31"
+  integrity sha512-0GZEO5KEEmvJ6kFSyQ8FX932mpCjx8uhZpajo9U4x9jkrHhQV8FI7RKe05Fc9jGZ27HNNrCx4h3qA1WWfWpLVQ==
   dependencies:
     "@fastify/request-context" "^4.1.0"
     eslint "^8.39.0"
